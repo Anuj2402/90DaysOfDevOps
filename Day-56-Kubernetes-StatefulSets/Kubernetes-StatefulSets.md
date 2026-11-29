@@ -275,6 +275,9 @@ kubectl get pods -l app=nginx -w
 OUTPUT:
 ![alt text](image-5.png)
 
+OR 
+![alt text](image-6.png)
+
 ### Step 4: Verify Pod names
 
 ```bash
@@ -283,16 +286,24 @@ kubectl get pods -l app=nginx
 OUTPUT:
 ![alt text](image-4.png)
 
+OR 
+![alt text](image-7.png)
+
 
 - Unlike Deployment Pods, these names are predictable and stable.
 
 
-### Step 5: Verify PVCs
+### Step 5: Verify PVCs & pv 
 ```bash 
 kubectl get pvc
+# oR 
+
+kubectl get pv 
 ```
 OUTPUT:
 ![alt text](image-3.png)
+
+![alt text](image-8.png)
 
 - All three PVCs are Bound, meaning Kubernetes successfully matched each storage claim to a Persistent Volume.
 
@@ -335,4 +346,74 @@ web-1 → web-data-web-1
 web-2 → web-data-web-2
 ```
 All 3 PVCs are `Bound`, each requesting 100Mi of storage.
+
+# Task 4: Stable Network Identity
+Repeate Task-02 and Task-03 if Lab is Temp 
+
+### Step-01 DNS resolution
+If our Pods are still running, create a temporary BusyBox Pod:
+
+```bash 
+kubectl run dns-test --image=busybox:1.36 --restart=Never --command -- sleep 3600
+```
+
+wait unit it running 
+```bash 
+kubectl get pod dns-test
+```
+OUTPUT :
+![alt text](image-9.png)
+
+#### Resolve `web-0`
+```bash 
+kubectl exec dns-test -- nslookup web-0.nginx-headless.default.svc.cluster.local
+```
+
+#### Resolve web-1
+```bash 
+kubectl exec dns-test -- nslookup web-1.nginx-headless.default.svc.cluster.local
+```
+#### Resolve web-2
+```bash 
+kubectl exec dns-test -- nslookup web-2.nginx-headless.default.svc.cluster.local
+```
+OUTPUT:
+![alt text](image-10.png)
+
+### Step 3: Compare the IPs
+nslookup results:
+
+```
+Pod	  DNS-resolved IP	Actual Pod IP	  Match
+web-0	10.22.0.11	     10.22.0.11	        ✅
+web-1	10.22.0.13	     10.22.0.13	        ✅
+web-2	10.22.0.15	     10.22.0.15	        ✅
+
+```
+
+All three DNS resolutions match the Pod IPs shown by `kubectl get pods -o wide`.
+
+####  What we proved
+
+When you queried:
+```bash 
+nslookup web-0.nginx-headless.default.svc.cluster.local
+```
+Kubernetes DNS resolved the hostname directly to:
+```bash 
+10.22.0.11
+```
+Likewise:
+- `web-1.nginx-headless.default.svc.cluster.local → 10.22.0.13`
+- `web-2.nginx-headless.default.svc.cluster.local → 10.22.0.15`
+
+This is the behavior of a Headless Service combined with a StatefulSet.
+
+Even if `web-1` is deleted and recreated, its StatefulSet identity remains web-1. Its Pod IP may change, but its DNS name remains the same.
+
+**Important distinction:** Stable DNS name does not mean stable IP address. StatefulSets guarantee stable identity, not a permanently fixed Pod IP.
+
+#### Interview-ready answer
+
+A StatefulSet provides stable network identities to its Pods through a Headless Service. Each Pod gets a predictable hostname based on its ordinal and the Service name. I verified this using nslookup, and the resolved IPs matched the actual Pod IPs. Even if a Pod is recreated and its IP changes, its DNS identity remains consistent.
 
