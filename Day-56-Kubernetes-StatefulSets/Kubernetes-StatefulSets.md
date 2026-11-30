@@ -417,3 +417,87 @@ Even if `web-1` is deleted and recreated, its StatefulSet identity remains web-1
 
 A StatefulSet provides stable network identities to its Pods through a Headless Service. Each Pod gets a predictable hostname based on its ordinal and the Service name. I verified this using nslookup, and the resolved IPs matched the actual Pod IPs. Even if a Pod is recreated and its IP changes, its DNS identity remains consistent.
 
+# Task 5: Stable Storage — Data Survives Pod Deletion
+
+This task proves one of the most important StatefulSet behaviors: **when a Pod is deleted and recreated, it reconnects to its existing PVC, so its data survives.**
+
+we already have: 
+- Sataefulset `web`
+- Pod `web-0`
+- pvc `web-data-web-0`
+- persistance storage mounted at  `/usr/share/nginx/html`
+
+### Step 1: Write data to `web-0`
+Run:
+
+```bash 
+kubectl exec web-0 -- sh -c "echo 'Data from web-0' > /usr/share/nginx/html/index.html"
+```
+
+verify the files:
+```bash 
+kubectl exec web-0 -- cat /usr/share/nginx/html/index.html
+```
+OUPUT:
+![alt text](image-11.png)
+
+### Step 2: Delete `web-0`
+
+```bash 
+kubectl delete pod web-0
+```
+
+The StatefulSet controller will automatically recreate it with the same name, `web-0`.
+
+watch it to come back 
+```bash 
+kubectl get pods -w
+```
+Wait until `web-0` is Running and `1/1` Ready.
+
+OUTPUT:
+![alt text](image-12.png)
+
+### Step 3: Verify the data survived
+Run:
+```bash 
+kubectl exec web-0 -- cat /usr/share/nginx/html/index.html
+```
+
+OUTPUT:
+![alt text](image-13.png)
+
+If the data is identical, it proves that the recreated Pod reattached to its existing PVC, rather than starting with a fresh volume.
+
+```bash 
+What happened behind the scenes?
+
+# Before deletion
+
+web-0 → web-data-web-0 → Persistent Volume (data stored)
+
+Pod deleted
+
+web-0 is removed, but its PVC and PV remain.
+
+# After recreation
+
+New web-0 → same web-data-web-0 PVC → original data
+```
+
+- Impt -> I verified StatefulSet storage persistence by writing data to `web-0`, deleting the Pod, and allowing the StatefulSet controller to recreate it. The Pod came back with the same identity and the original data was still present. This confirmed that the Pod reattached to its existing PVC rather than receiving a new empty volume.
+
+
+#### Verify: Is the data identical after pod recreation?
+
+Yes, the data is identical after Pod recreation. ✅
+
+our verification command:
+```bash 
+kubectl exec web-0 -- cat /usr/share/nginx/html/index.html
+```
+Since this is the same data we wrote before deleting `web-0`, it confirms that the recreated Pod reattached to its existing PVC (web-data-web-0) and the data persisted.
+
+**Conclusion:** Pod deletion does not delete the StatefulSet's PVC, so the data survives Pod recreation.
+
+
