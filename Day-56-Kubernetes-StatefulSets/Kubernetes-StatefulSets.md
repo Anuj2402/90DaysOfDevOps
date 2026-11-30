@@ -500,4 +500,76 @@ Since this is the same data we wrote before deleting `web-0`, it confirms that t
 
 **Conclusion:** Pod deletion does not delete the StatefulSet's PVC, so the data survives Pod recreation.
 
+# Task 6: Ordered Scaling
+
+This task demonstrates two important StatefulSet behaviors: **ordered scaling and PVC retention when scaling down.**
+
+### Step 1 — Scale up from 3 to 5
+
+Run:
+```bash 
+kubectl scale statefulset web --replicas=5
+```
+Watch the Pods:
+```bash 
+kubectl get pods -w 
+```
+OUTPUT:
+![alt text](image-14.png)
+
+we can  observe the new Pods being created in order:
+`web-3` → `web-4`
+
+Kubernetes normally waits for `web-3` to become Ready before creating `web-4` because StatefulSets use ordered creation by default (`OrderedReady`).
+
+### Step 2 — Scale down from 5 to 3
+
+Run:
+```bash 
+kubectl scale statefulset web --replicas=3
+```
+Watch the Pods terminate:
+
+```bash 
+kubectl get pods -w
+```
+OUTPUT:
+![alt text](image-15.png)
+The StatefulSet removes them in reverse ordinal order:
+
+`web-4 → web-3`
+
+### Step 3 — Check the PVCs
+Run 
+```bash 
+kubectl get pvc
+```
+OUTPUT:
+
+![alt text](image-16.png)
+
+should still see 5 PVCs, even though only 3 Pods are running.
+
+
+**Important:** Scaling a StatefulSet down deletes the Pods, but by default it does not delete their associated PVCs. This preserves the storage and data in case you scale up again.
+
+#### Verify: After scaling down, how many PVCs exist?
+After scaling the StatefulSet from 5 replicas back down to 3:
+- Running Pods: 3 (web-0, web-1, web-2)
+- PVCs retained: 5 (web-data-web-0 through web-data-web-4)
+
+```
+PVC	             Status  Storage
+web-data-web-0	 Bound	 100Mi
+web-data-web-1	 Bound	 100Mi
+web-data-web-2	 Bound 	 100Mi
+web-data-web-3	 Bound	 100Mi
+web-data-web-4	 Bound	 100Mi
+```
+
+#### Why are 5 PVCs retained when only 3 Pods are running?
+
+When a StatefulSet scales down, Kubernetes deletes the higher-ordinal Pods first (web-4, then web-3), but it retains their PVCs by default.
+
+This ensures that if the StatefulSet is scaled back up, the recreated Pods can reuse their previous storage and potentially recover their existing data.
 
