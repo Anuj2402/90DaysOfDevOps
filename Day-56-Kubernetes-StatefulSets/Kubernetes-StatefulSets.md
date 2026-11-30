@@ -573,3 +573,69 @@ When a StatefulSet scales down, Kubernetes deletes the higher-ordinal Pods first
 
 This ensures that if the StatefulSet is scaled back up, the recreated Pods can reuse their previous storage and potentially recover their existing data.
 
+# Task 7: Clean Up — StatefulSet
+
+This task demonstrates an important safety feature of StatefulSets: **deleting a StatefulSet does not automatically delete its PVCs by default.**
+
+
+### Step 1: Delete the StatefulSet
+
+```bash 
+kubectl delete statefulset web
+```
+### Step 2: Delete the Headless Service
+```bash 
+kubectl delete service nginx-headless
+```
+OUTPUT:
+![alt text](image-17.png)
+
+### Step 3: Check whether PVCs still exist
+
+```bash 
+kubectl get pvc
+```
+OUTPUT:
+
+![alt text](image-18.png)
+
+The Pods will be deleted, but the PVCs remain.
+
+```bash 
+controlplane ~ ➜  kubectl get pods 
+No resources found in default namespace.
+
+controlplane ~ ➜  
+```
+
+### Step 4: Delete the PVCs manually
+Once we have confirmed they are still present, delete them:
+
+```bash 
+kubectl delete pvc --all
+```
+Verify:
+```bash 
+kubectl get pvc
+```
+OUTPUT:
+![alt text](image-19.png)
+
+#### Verify — Answer
+
+#### Were PVCs automatically deleted with the StatefulSet?
+
+- No. When I deleted the StatefulSet and Headless Service, the Pods were terminated, but the PVCs remained. StatefulSets retain their PVCs by default to protect persistent data from accidental deletion. I had to delete the PVCs manually to remove the storage claims.
+
+#### Key takeaway
+**Deleting a StatefulSet ≠ deleting its persistent data.**
+
+This safety behavior allows you to delete or recreate the StatefulSet without automatically losing the data stored in its PVCs. Note that the StatefulSet PVC retention policy can be configured, but the default behavior is to retain them.
+
+
+
+**Interview ready -> StatefulSets provide stable identities and persistent storage for stateful workloads. Unlike Deployments, StatefulSets maintain predictable Pod names and dedicated storage. By default, PVCs are retained even when the StatefulSet is deleted or scaled down, protecting data from accidental loss.**
+
+
+
+
